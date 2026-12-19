@@ -1,0 +1,13 @@
+.git
+.env
+.venv
+venv
+**/__pycache__
+.pytest_cache
+data/raw/*.csv
+data/processed/*.csv
+reports/*.json
+reports/figures/*
+src/models/artifacts/*
+logs/
+*.zip

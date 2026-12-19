@@ -1,7 +1,5 @@
 # Retail Intelligence | Sales Analytics & Machine Learning
 
-**[Download the complete project source](retail-intelligence-source.zip)** — includes the original folder structure, Python modules, SQL scripts, notebook, Docker configuration and tests. Extract the archive before following the local setup below.
-
 An end-to-end retail analytics project combining a reproducible Python ETL pipeline,
 PostgreSQL reporting, exploratory data analysis, statistics, interactive business
 dashboards, customer segmentation, sales forecasting and profit modelling.

@@ -1,0 +1,54 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: bi_platform
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./database/sql/01_schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./database/sql/02_views.sql:/docker-entrypoint-initdb.d/02_views.sql:ro
+      - ./database/sql/03_procedures_functions.sql:/docker-entrypoint-initdb.d/03_procedures_functions.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d bi_platform"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+  prepare:
+    build: .
+    profiles: ["setup"]
+    command: sh -c "python -m src.etl.generate_dataset && python -m src.etl.clean_data && python -m src.etl.load_to_postgres"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file: .env.example
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    volumes:
+      - ./data:/app/data
+      - ./reports:/app/reports
+  dashboard:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file: .env.example
+    ports:
+      - "127.0.0.1:8501:8501"
+    volumes:
+      - ./data:/app/data
+      - ./reports:/app/reports
+  api:
+    build: .
+    command: uvicorn src.api.main:app --host 0.0.0.0 --port 8000
+    env_file: .env.example
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./data:/app/data
+volumes:
+  pgdata:
