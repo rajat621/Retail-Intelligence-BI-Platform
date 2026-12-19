@@ -1,0 +1,48 @@
+name: One-time reviewed source import
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  import-source:
+    if: github.repository == 'rajat621/Retail-Intelligence-BI-Platform' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Verify and expand the approved archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from hashlib import sha256
+          from pathlib import Path, PurePosixPath
+          from zipfile import ZipFile
+          from stat import S_ISLNK
+          source = Path('retail-intelligence-source.zip')
+          assert sha256(source.read_bytes()).hexdigest() == '34aa2cf70fcd30f8b95ccaaab10bb6baee47f2a37fc9cbb05265d9dd93218bda'
+          allowed = {'src', 'database', 'docs', 'notebooks', 'tests', 'data', 'reports', 'README.md', 'LICENSE', 'requirements.txt', 'run_pipeline.sh', 'Dockerfile', 'docker-compose.yml', '.gitignore', '.dockerignore', '.env.example'}
+          with ZipFile(source) as archive:
+              items = archive.infolist()
+              assert len(items) == 44 and len(set(archive.namelist())) == 44 and archive.testzip() is None
+              for member in items:
+                  p = PurePosixPath(member.filename)
+                  assert p.parts and not p.is_absolute() and '..' not in p.parts and p.parts[0] in allowed
+                  assert not member.is_dir() and not S_ISLNK(member.external_attr >> 16)
+                  target = Path(*p.parts)
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  target.write_bytes(archive.read(member))
+                  assert target.read_bytes() == archive.read(member)
+                  print(target)
+          PY
+          git add -- src database docs notebooks tests data reports README.md LICENSE requirements.txt run_pipeline.sh Dockerfile docker-compose.yml .gitignore .dockerignore .env.example
+          git diff --cached --stat
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if ! git diff --cached --quiet; then
+            git commit -m 'Publish complete reviewed project folder structure'
+            git push origin HEAD:main
+          fi
